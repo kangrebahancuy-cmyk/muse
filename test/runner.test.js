@@ -99,6 +99,61 @@ test("getStatus reports the email.txt list and the OTP inbox", () => {
   }
 });
 
+test("vpnCountrySummary discovers arbitrary-country and unclassified OpenVPN profiles", () => {
+  const dir = process.env.OVPN_DIR;
+  fs.mkdirSync(dir, { recursive: true });
+  const profileNames = ["de-berlin.ovpn", "freevpn-server.ovpn"];
+  for (const name of profileNames) fs.writeFileSync(path.join(dir, name), "client\n");
+  try {
+    const runner = new Runner({
+      createFn: async () => ({}),
+      vpnFactory: () => ({ locations: () => [], disconnect: async () => {} }),
+    });
+    const summary = runner.vpnCountrySummary();
+    assert.deepEqual(summary.slice(0, 7).map((c) => c.code), ["us", "ca", "jp", "sg", "mx", "au", "gb"]);
+    assert.ok(summary.some((c) => c.code === "de" && c.name === "Germany" && c.count === 1));
+    assert.ok(summary.some((c) => c.code === "other" && c.name === "Other / unclassified" && c.count === 1));
+  } finally {
+    for (const name of profileNames) fs.unlinkSync(path.join(dir, name));
+  }
+});
+
+test("_makeVpn prefers generic credentials and retains the legacy fallback", async () => {
+  const keys = ["OPENVPN_USER", "OPENVPN_PASS", "SURFSHARK_USER", "SURFSHARK_PASS"];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  let received;
+  const runner = new Runner({
+    createFn: async () => ({}),
+    vpnFactory: (opts) => {
+      received = opts;
+      return {
+        locations: () => [{ id: "us-free", label: "US FREE", country: "us", file: "us-free.ovpn", files: ["us-free.ovpn"] }],
+        disconnect: async () => {},
+      };
+    },
+  });
+  try {
+    process.env.OPENVPN_USER = "generic-user";
+    process.env.OPENVPN_PASS = "generic-pass";
+    process.env.SURFSHARK_USER = "legacy-user";
+    process.env.SURFSHARK_PASS = "legacy-pass";
+    await runner._makeVpn();
+    assert.equal(received.user, "generic-user");
+    assert.equal(received.pass, "generic-pass");
+
+    process.env.OPENVPN_USER = "";
+    process.env.OPENVPN_PASS = "";
+    await runner._makeVpn();
+    assert.equal(received.user, "legacy-user");
+    assert.equal(received.pass, "legacy-pass");
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
 test("every account is created with the same plain creation Gmail, and targets the next muse-mail in order", async () => {
   // Signup with a Gmail variant does not work (Hanzla, 2 Dec 2026):
   // every account signs up with the SAME plain creation Gmail

@@ -30,9 +30,10 @@ short version of how to do it well here.
    e.g. `fix-waitlist-selector` or `log-vpn-city-on-retry`.
 3. Set it up like a normal run (see the README): `npm install`,
    `npx playwright install chromium`, `copy .env.example .env`
-   and fill it in with **your own** values. You need your own
-   Surfshark account, your own two Gmails and your own Google
-   OAuth Desktop client — never reuse anyone else's.
+   and fill it in with **your own** values. Use trusted OpenVPN
+   `.ovpn` profiles (credentials are optional, depending on the
+   provider), your own Gmails and your own Google OAuth Desktop
+   client — never reuse anyone else's.
 4. Make the change. Keep PRs **small and focused** — one fix or
    one feature per PR, so it can be reviewed and reverted on its
    own.
