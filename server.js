@@ -158,8 +158,8 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: err.message });
         return;
       }
-      // VPN countries for this run (US first by default). The list is
-      // the countries where Muse is available — see VPN_COUNTRIES.
+      // VPN profile groups for this run (US first by default); generic
+      // country codes and the unclassified group are also selectable.
       const countries = parseCountryList(data && data.countries);
       if (!countries.length) {
         sendJson(res, 400, { error: "Pick at least one VPN country." });
@@ -167,7 +167,7 @@ const server = http.createServer(async (req, res) => {
       }
       const ovpnDir = process.env.OVPN_DIR || path.join(__dirname, "config", "ovpn");
       if (!readLocations(ovpnDir, countries).length) {
-        sendJson(res, 400, { error: "No .ovpn files found for " + countries.join(", ").toUpperCase() + " — add Surfshark configs for those countries to config/ovpn/ first." });
+        sendJson(res, 400, { error: "No .ovpn profiles found for " + countries.join(", ").toUpperCase() + " — add provider configs to config/ovpn/ (or OVPN_DIR) first." });
         return;
       }
       // Gap after each account (seconds, from the form). 0/0 = no gap.
@@ -298,8 +298,11 @@ if (require.main === module) {
     console.log(`📁 Results: data/results.json (import into the panel later)`);
     console.log(`👤 Creation Gmail: ${process.env.CREATOR_GMAIL || "(not set — add CREATOR_GMAIL to .env)"} (every account signs up with this Gmail; Settings opens after the chat loads so the mail can be changed to the next muse-mail)`);
     console.log(`📬 Domain-mail OTP: HM Inbox (hminbox.bond — addresses must be Shared on hminbox.bond/mails)${process.env.FORWARD_GMAIL ? "; legacy OTP inbox: " + process.env.FORWARD_GMAIL : ""}`);
-    if (!process.env.SURFSHARK_USER || !process.env.SURFSHARK_PASS) {
-      console.warn("⚠️  SURFSHARK_USER / SURFSHARK_PASS are not set — add them to .env before creating.");
+    const hasOpenvpnCredentials = Boolean(process.env.OPENVPN_USER || process.env.OPENVPN_PASS);
+    const vpnUser = hasOpenvpnCredentials ? (process.env.OPENVPN_USER || "") : (process.env.SURFSHARK_USER || "");
+    const vpnPass = hasOpenvpnCredentials ? (process.env.OPENVPN_PASS || "") : (process.env.SURFSHARK_PASS || "");
+    if (Boolean(vpnUser) !== Boolean(vpnPass)) {
+      console.warn("⚠️  VPN credentials are incomplete — set both username and password (OPENVPN_* or legacy SURFSHARK_*), or leave both blank for profiles without login.");
     }
   });
 }

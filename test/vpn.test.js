@@ -12,11 +12,13 @@ const path = require("path");
 const { EventEmitter } = require("node:events");
 const {
   COUNTRY_NAMES,
+  OTHER_COUNTRY,
   DEFAULT_COUNTRIES,
   MAX_FILES_PER_CITY,
   normalizeCountry,
   parseCountryList,
   parseOvpnFilename,
+  parseGenericOvpnFilename,
   countryOf,
   listLocations,
   readLocations,
@@ -39,10 +41,10 @@ test("normalizeCountry: uk is an alias for gb", () => {
   assert.equal(normalizeCountry(""), "");
 });
 
-test("parseCountryList: order kept, deduped, invalid dropped, empty = default", () => {
+test("parseCountryList: country codes, Other, order, deduplication, and empty behavior", () => {
   assert.deepEqual(parseCountryList("jp,us,jp"), ["jp", "us"]);
   assert.deepEqual(parseCountryList(["uk", "ca"]), ["gb", "ca"]);
-  assert.deepEqual(parseCountryList("us,xx,ca,12"), ["us", "ca"]);
+  assert.deepEqual(parseCountryList("us,de,other,de,123"), ["us", "de", "other"]);
   assert.deepEqual(parseCountryList(""), DEFAULT_COUNTRIES);
   assert.deepEqual(parseCountryList(null), DEFAULT_COUNTRIES);
   assert.deepEqual(parseCountryList(undefined), DEFAULT_COUNTRIES);
@@ -80,6 +82,21 @@ test("parseOvpnFilename: real Surfshark underscore names (downloads use _udp/_tc
   assert.equal(parseOvpnFilename("us-nyc.prod.surfshark.com.ovpn"), null);
   assert.equal(parseOvpnFilename("random-file.ovpn"), null);
   assert.equal(parseOvpnFilename(""), null);
+});
+
+test("parseGenericOvpnFilename: generic names, country prefix, and unclassified profiles", () => {
+  assert.deepEqual(parseGenericOvpnFilename("de-berlin.ovpn"), {
+    id: "de-berlin", label: "DE BERLIN", country: "de",
+  });
+  assert.deepEqual(parseGenericOvpnFilename("JP_server_12.ovpn"), {
+    id: "jp_server_12", label: "JP SERVER 12", country: "jp",
+  });
+  assert.deepEqual(parseGenericOvpnFilename("freevpn-server.ovpn"), {
+    id: "freevpn-server", label: "FREEVPN SERVER", country: OTHER_COUNTRY,
+  });
+  assert.deepEqual(parseGenericOvpnFilename("UK.ovpn").country, "gb");
+  assert.equal(parseGenericOvpnFilename("README.txt"), null);
+  assert.equal(parseGenericOvpnFilename(".ovpn"), null);
 });
 
 test("countryOf: two-letter prefix, uk counts as gb", () => {
@@ -149,6 +166,25 @@ test("listLocations: a custom country list reorders + filters", () => {
   assert.deepEqual(listLocations(null), []);
 });
 
+test("listLocations: accepts generic OpenVPN profiles and discovery returns all countries", () => {
+  const files = [
+    "us-free.ovpn",
+    "de-berlin.ovpn",
+    "JP_server_12.ovpn",
+    "freevpn-server.ovpn",
+    "not-a-config.txt",
+  ];
+  assert.deepEqual(listLocations(files).map((l) => l.id), ["us-free", "jp_server_12"]);
+  const all = listLocations(files, "*");
+  assert.deepEqual(all.map((l) => [l.id, l.country]), [
+    ["us-free", "us"],
+    ["jp_server_12", "jp"],
+    ["de-berlin", "de"],
+    ["freevpn-server", OTHER_COUNTRY],
+  ]);
+  assert.deepEqual(listLocations(files, ["de", "other"]).map((l) => l.id), ["de-berlin", "freevpn-server"]);
+});
+
 test("readLocations: reads a real directory, [] when missing", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "creator-ovpn-"));
   for (const name of [
@@ -200,9 +236,13 @@ test("groupByCountry: counts per country, in first-appearance order", () => {
     { id: "us-nyc", country: "us" },
     { id: "us-lax", country: "us" },
     { id: "ca-tor", country: "ca" },
+    { id: "de-berlin", country: "de" },
+    { id: "freevpn-server", country: OTHER_COUNTRY },
   ]);
-  assert.deepEqual(groups.map((g) => [g.code, g.count]), [["us", 2], ["ca", 1]]);
+  assert.deepEqual(groups.map((g) => [g.code, g.count]), [["us", 2], ["ca", 1], ["de", 1], [OTHER_COUNTRY, 1]]);
   assert.equal(groups[0].name, "United States");
+  assert.equal(groups[2].name, "Germany");
+  assert.equal(groups[3].name, "Other / unclassified");
 });
 
 test("nextLocation: walks in order, skips failed, wraps once, null when all failed", () => {
@@ -221,11 +261,13 @@ test("nextLocation: accepts a Set of failed ids (the runner passes its shared Se
   assert.deepEqual(nextLocation(locs, 0, new Set()).location.id, "us-nyc");
 });
 
-test("buildOpenVpnCommand: args shape, credentials never in the output", () => {
+test("buildOpenVpnCommand: auth args are optional and credentials never enter the command", () => {
   const cmd = buildOpenVpnCommand({ bin: "openvpn", ovpnFile: "C:\\vpn\\us-nyc.ovpn", credsFile: "C:\\Temp\\creds.txt" });
   assert.equal(cmd.bin, "openvpn");
   assert.deepEqual(cmd.args, ["--config", "C:\\vpn\\us-nyc.ovpn", "--auth-user-pass", "C:\\Temp\\creds.txt", "--auth-nocache", "--disable-dco"]);
-  assert.equal(buildOpenVpnCommand({ ovpnFile: "x.ovpn", credsFile: "c.txt" }).bin, "openvpn");
+  const noAuth = buildOpenVpnCommand({ ovpnFile: "free.ovpn" });
+  assert.equal(noAuth.bin, "openvpn");
+  assert.deepEqual(noAuth.args, ["--config", "free.ovpn", "--disable-dco"]);
 });
 
 test("buildOpenVpnCommand: always disables DCO (tap-windows6 instead of the broken ovpn-dco driver)", () => {
@@ -262,9 +304,11 @@ class FakeProc extends EventEmitter {
 // every spawned process so a test can assert it was killed.
 function fakeSpawnFactory(outcomes, procs) {
   const calls = [];
+  const commandCalls = [];
   const spawnFn = (bin, args) => {
     const file = args[args.indexOf("--config") + 1];
     calls.push(file);
+    commandCalls.push({ bin, args: [...args] });
     const proc = new FakeProc();
     if (procs) procs.push(proc);
     setImmediate(() => {
@@ -281,6 +325,7 @@ function fakeSpawnFactory(outcomes, procs) {
     return proc;
   };
   spawnFn.calls = calls;
+  spawnFn.commandCalls = commandCalls;
   return spawnFn;
 }
 
@@ -372,9 +417,63 @@ test("VpnController.connect: a connect that exits early leaves no live process (
   assert.equal(vpn.isConnected(), false);
 });
 
-test("VpnController.connect: missing Surfshark login fails fast", async () => {
-  const vpn = new VpnController({ ovpnDir: "", user: "", pass: "", deps: { spawnFn: () => { throw new Error("must not spawn"); } } });
-  await assert.rejects(vpn.connect({ id: "us-nyc", file: "x.ovpn", files: ["x.ovpn"] }), /Surfshark login is missing/);
+test("VpnController.connect: no-credential profiles connect without an auth file", async () => {
+  const spawnFn = fakeSpawnFactory({ "free.ovpn": "ok" });
+  const vpn = new VpnController({ ovpnDir: "", connectTimeoutMs: 5000, deps: { spawnFn } });
+  const loc = { id: "free-profile", label: "FREE PROFILE", country: OTHER_COUNTRY, file: "free.ovpn", files: ["free.ovpn"] };
+  try {
+    await vpn.connect(loc);
+    assert.equal(vpn.isConnected(), true);
+    assert.equal(vpn._credsFile, null);
+    assert.deepEqual(spawnFn.commandCalls[0].args, ["--config", "free.ovpn", "--disable-dco"]);
+  } finally {
+    await vpn.disconnect();
+  }
+});
+
+test("VpnController.connect: partial provider credentials fail before OpenVPN starts", async () => {
+  let spawned = false;
+  const vpn = new VpnController({
+    ovpnDir: "",
+    user: "provider-user",
+    pass: "",
+    deps: { spawnFn: () => { spawned = true; throw new Error("must not spawn"); } },
+  });
+  await assert.rejects(
+    vpn.connect({ id: "free-profile", file: "free.ovpn", files: ["free.ovpn"] }),
+    /VPN credentials are incomplete/
+  );
+  assert.equal(spawned, false);
+});
+
+test("VpnController.connect: starts from the profile directory for relative certificate paths", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "creator-openvpn-profile-"));
+  const profile = path.join(dir, "free.ovpn");
+  fs.writeFileSync(profile, "client\n");
+  let spawnOptions;
+  let spawnArgs;
+  const vpn = new VpnController({
+    ovpnDir: dir,
+    connectTimeoutMs: 5000,
+    deps: {
+      spawnFn: (_bin, args, opts) => {
+        spawnOptions = opts;
+        spawnArgs = args;
+        const proc = new FakeProc();
+        setImmediate(() => proc.stdout.emit("data", Buffer.from("Initialization Sequence Completed\\n")));
+        return proc;
+      },
+    },
+  });
+  const relativeProfile = path.relative(process.cwd(), profile);
+  try {
+    await vpn.connect({ id: "free-profile", file: relativeProfile, files: [relativeProfile] });
+    assert.equal(spawnOptions.cwd, path.dirname(relativeProfile));
+    assert.deepEqual(spawnArgs.slice(0, 2), ["--config", "free.ovpn"]);
+  } finally {
+    await vpn.disconnect();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("VpnController.connect: openvpn stdout/stderr lines are streamed live to onLog", async () => {
@@ -394,7 +493,7 @@ test("VpnController.connect: openvpn stdout/stderr lines are streamed live to on
         setImmediate(() => {
           proc.stderr.emit("data", Buffer.from("UDP link remote: [AF_INET]1.2.3.4:1194\n"));
           proc.stdout.emit("data", Buffer.from("Some stdout note\n"));
-          proc.stdout.emit("data", Buffer.from("Initialization Sequence Completed\n"));
+          proc.stderr.emit("data", Buffer.from("Initialization Sequence Completed\n"));
         });
         return proc;
       },

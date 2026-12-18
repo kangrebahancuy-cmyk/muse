@@ -15,10 +15,13 @@ Creation only.
 
 ## Quick start (plain user — follow in order)
 
-You need a Windows laptop, a Surfshark account, one Gmail (the
-creation Gmail) and a Google Cloud project (steps 3–5 below
-explain each one — nothing is assumed). Domain mails live on
-**HM Inbox** (hminbox.bond) — no second Gmail is needed for them.
+You need a Windows laptop, OpenVPN-compatible `.ovpn` profile(s)
+from a VPN provider, one Gmail (the creation Gmail) and a Google
+Cloud project (steps 3–5 below explain each one — nothing is
+assumed). OpenVPN is the client/protocol, not a VPN service; free
+providers may have limited availability or require credentials.
+Domain mails live on **HM Inbox** (hminbox.bond) — no second Gmail
+is needed for them.
 
 1. **Install Node.js 20+** from https://nodejs.org, and **OpenVPN
    for Windows**. Run your terminal as **Administrator** (OpenVPN
@@ -29,11 +32,13 @@ explain each one — nothing is assumed). Domain mails live on
    npm install
    npx playwright install chromium
    ```
-3. **Download your Surfshark `.ovpn` files** — log in to your
-   Surfshark account, download the manual OpenVPN configs, and
-   drop **ALL** of them into `config\ovpn\` (every server file for
-   every country, not a small subset — the US alone has dozens of
-   cities).
+3. **Add OpenVPN profiles** — get `.ovpn` files from a VPN
+   provider you trust (free or paid) and put them in
+   `config\ovpn\`. OpenVPN itself does not provide free servers.
+   Prefix profile filenames with their country code when possible
+   (for example, `us-free-server.ovpn`); profiles without a country
+   prefix appear under **Other / unclassified** in the webpage. Do
+   not use profiles from an unknown source.
 4. **Set up Google Cloud** (full steps in
    [Google Cloud setup](#google-cloud-setup) below): create your
    own project, enable the Gmail API, set the OAuth consent screen
@@ -44,11 +49,13 @@ explain each one — nothing is assumed). Domain mails live on
    ```bat
    copy .env.example .env
    ```
-   Fill in `CREATOR_GMAIL` (the Gmail every account signs up
-   with), `SURFSHARK_USER` / `SURFSHARK_PASS`, and
-   `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` from
-   step 4. Every value in `.env.example` is a placeholder —
-   replace it with your own. Never share your `.env`.
+   Fill in `CREATOR_GMAIL`, `GOOGLE_OAUTH_CLIENT_ID` and
+   `GOOGLE_OAUTH_CLIENT_SECRET`. Add `OPENVPN_USER` and
+   `OPENVPN_PASS` only if your chosen provider's profile requires a
+   login; otherwise leave both blank. `SURFSHARK_USER` /
+   `SURFSHARK_PASS` remain supported for old setups. Every value in
+   `.env.example` is a placeholder — replace it with your own. Never
+   share your `.env`.
 6. **Put your mails in `email.txt`** — one domain mail per line,
    in this folder, e.g. `muse1-xxxx@hminbox.bond`. Every
    @hminbox.bond address must first be **created and Shared** on
@@ -73,8 +80,8 @@ detail.
 
 - Automatic signup with one plain creation Gmail, OTP auto-read
   from Gmail (or typed by hand).
-- Automatic waitlist bypass with Surfshark OpenVPN, city-level
-  rotation across 7 countries.
+- OpenVPN support for provider-supplied `.ovpn` profiles, with
+  optional credentials, country grouping and profile rotation.
 - Automatic email change to the account's own domain mail via
   Meta Accounts Center.
 - Automatic removal of the creation Gmail from the finished
@@ -105,10 +112,9 @@ detail.
    with your Meta Account" instead of the profile form — the
    script clicks Continue and that mail is done. The activation
    view ("What would you like to call me?") is completed too.
-2. **Beat the waitlist with Surfshark** — VPN ON, to a server in
-   one of the countries where Muse is available (US first, then
-   Canada, Japan, Singapore, Mexico, Australia, UK — see
-   [VPN rotation](#vpn-rotation) below) → reload → the waitlist
+2. **Use the configured OpenVPN profile** — connect to a server
+   in one of the selected country groups (see [OpenVPN profiles and
+   rotation](#openvpn-profiles-and-rotation)) → reload → the waitlist
    disappears. A disclosure screen can appear after the reload —
    the script clicks its Continue button. If a verification screen
    is asked for, the script trims the URL (removes the
@@ -146,7 +152,7 @@ account — the batch never stops on that popup.
 | Windows laptop | OpenVPN + Playwright run here. Terminal as **Administrator** (OpenVPN needs it). |
 | Node.js 20+ | Check with `node --version`. |
 | OpenVPN for Windows | Installed. If `openvpn` is not on your PATH, set `OPENVPN_BIN` in `.env` (e.g. `C:\Program Files\OpenVPN\bin\openvpn.exe`). |
-| Surfshark account | Manual OpenVPN configs (`.ovpn` files) — ALL of them, in `config\ovpn\`. |
+| VPN profiles | OpenVPN installed plus trusted provider `.ovpn` profiles in `config/ovpn/`. `OPENVPN_USER` / `OPENVPN_PASS` are needed only for profiles requiring authentication. |
 | Creation Gmail | `CREATOR_GMAIL`, e.g. `your-creation@gmail.com` — every account signs up with this SAME plain Gmail, and signup OTPs are read from its inbox. |
 | HM Inbox mails | Domain mails are @hminbox.bond addresses, created and **Shared** on https://hminbox.bond/mails. Email-change codes are read from HM Inbox — no OTP Gmail needed. (Legacy: old-domain mails use the OTP inbox `FORWARD_GMAIL`.) |
 | Google Cloud project | Your own project with the Gmail API + a Desktop-app OAuth client (see below). |
@@ -233,9 +239,9 @@ Open http://127.0.0.1:8787 after `npm start`. The page binds to
 - **Creation Gmail / OTP inbox** — the page shows the creation
   Gmail every account signs up with and whether each Gmail is
   connected.
-- **New batch** — the VPN countries to use (checkboxes, US first —
-  a country with no `.ovpn` files shows disabled), the gap after
-  each account in seconds (Min / Max, 0 = no gap), and a
+- **New batch** — the VPN profile groups to use (country checkboxes,
+  US first; unclassified profiles appear under Other, and empty groups
+  are disabled), the gap after each account in seconds (Min / Max, 0 = no gap), and a
   **Show browser window** checkbox to watch the browser work in a
   visible window instead of headless.
 - **Start / Stop** — Start runs the whole `email.txt` list in the
@@ -310,33 +316,39 @@ script probes the account's actual contact state first (one mail
 → add the domain mail; two mails → remove the old one) instead of
 blindly re-adding.
 
-## VPN rotation (large sets)
+## OpenVPN profiles and rotation
 
-`config/ovpn/` is expected to hold **hundreds** of files — all
-servers for all seven countries. Rotation is city-level, not
-file-level:
+Put trusted provider `.ovpn` profiles in `config/ovpn/` (or set
+`OVPN_DIR`). OpenVPN is the client/protocol, not a provider or a
+source of free servers. Free VPN profiles may be unreliable, have
+usage limits, or require credentials; check the provider's terms and
+avoid profiles from unknown sources. The project does not download
+or refresh free-server lists automatically.
 
-- One entry per city, tried in country order (US, Canada, Japan,
-  Singapore, Mexico, Australia, UK), then alphabetically — so
-  attempts spread across cities instead of hammering one city's
-  servers.
-- A city keeps all its server files: if the tunnel fails to come up
-  on one file, the next file for the same city is tried (up to 3)
-  before the city is written off.
-- Cities that fail are remembered for the **whole run** (not per
-  account) — a later account never re-tries a city that already
-  failed in this run. The working city is tried first for the next
-  account, and dropped the moment it fails.
-- The tunnel stays up across the whole batch and is disconnected
-  only when the run ends or is stopped.
+- Existing Surfshark filenames continue to group UDP/TCP profiles
+  by city, prefer UDP, and try up to three files per city.
+- Other providers' `.ovpn` files are supported one profile per
+  location. A filename beginning with a two-letter country code
+  (for example, `de-berlin.ovpn` or `JP_server_12.ovpn`) is grouped
+  under that country. Profiles whose country cannot be inferred are
+  listed as **Other / unclassified**; select that checkbox to use
+  them. You can rename a profile with a country prefix if needed.
+- The seven existing default country groups remain first in the
+  picker. Other country codes found in filenames are added
+  automatically. `VPN_COUNTRIES` sets the preferred order; `uk` is
+  also accepted as an alias for `gb`. Add `other` to include
+  unclassified profiles in a configured default selection.
+- Locations that fail are remembered for the whole run. A working
+  location is tried first for the next account, and the tunnel stays
+  up until the run ends or is stopped.
 
 ## Safety — secrets never leave the laptop
 
 - **No credentials anywhere in the repo.** `.env`, `email.txt`,
   `config/` (except its README), `data/`, `*.ovpn` and `*.log`
-  are gitignored. The Surfshark password is written to a temp
-  file for OpenVPN only and deleted the moment the tunnel goes
-  down. OTPs and passwords are never logged or printed.
+  are gitignored. Optional OpenVPN credentials are written to a
+  temp file for OpenVPN only and deleted when the tunnel goes down.
+  OTPs and passwords are never logged or printed.
 - **One Gmail + one mail, one account** — each account signs up
   with the creation Gmail and targets one domain mail; a re-run
   skips mails already marked `created`.
@@ -386,12 +398,12 @@ page looked like.
   and try again. OpenVPN cannot start a tunnel without it. If
   `openvpn` is not on your PATH, set `OPENVPN_BIN` in `.env`
   (for example `C:\Program Files\OpenVPN\bin\openvpn.exe`).
-- **The VPN tunnel never comes up.** The script tries up to 3
-  server files per city (30 seconds each) before writing a city
-  off for the run, then moves to the next city. If several cities
-  fail the same way at once, the problem is usually on the VPN
-  provider's side, not in the script — wait a while and try a
-  different city before changing anything.
+- **The VPN tunnel never comes up.** Check that the profile is
+  current and that its provider credentials are set if required.
+  Surfshark city groups try up to 3 server files (30 seconds each);
+  generic profiles are tried one file per location. Free endpoints
+  may be offline or rate-limited, so check the provider and try a
+  different profile.
 - **The signup OTP never arrives.** The script polls Gmail for up
   to 120 seconds. Check that the creation Gmail is connected on
   the webpage (see [Connecting Gmail](#connecting-gmail)) and that
@@ -434,7 +446,7 @@ batch, the runner owns the mail list, the engine owns the browser.
 ```
 email.txt ──> runner (batch, gaps, skip logic)
                  └─> creator (Playwright: signup → waitlist → mail change → removal)
-                        ├─> vpn (OpenVPN: connect, rotate cities)
+                        ├─> vpn (OpenVPN: connect, rotate profiles/cities)
                         ├─> gmail / otp (Gmail API: signup OTP codes)
                         ├─> hminbox (HM Inbox Firestore: domain-mail OTP codes)
                         └─> results (data/results.json)
@@ -448,7 +460,7 @@ email.txt ──> runner (batch, gaps, skip logic)
 | `env.js` | Minimal zero-dependency `.env` loader (real environment variables always win). |
 | `lib/creator.js` | The Playwright engine: signup form, waitlist bypass, disclosure/verification handling, email change, Gmail removal, "can't create" popup. |
 | `lib/runner.js` | The batch runner: reads `email.txt`, skips `created` rows, applies the inter-account gap, drives the engine per mail. |
-| `lib/vpn.js` | OpenVPN: city-level rotation, up to 3 server files per city, failed cities remembered for the run, `--disable-dco`. |
+| `lib/vpn.js` | Provider-neutral OpenVPN profiles: optional credentials, country grouping, Surfshark city grouping, retries, and `--disable-dco`. |
 | `lib/gmail.js` | Gmail API: OAuth consent URL, code exchange, token storage (`config/gmail-<which>-token.json`, mode `0600`), read-only scope. |
 | `lib/otp.js` | OTP selection: newest code only, Muse-only filter, poll wait. |
 | `lib/hminbox.js` | HM Inbox OTP fetch: Firestore REST query for @hminbox.bond domain mails (Shared addresses only). |
