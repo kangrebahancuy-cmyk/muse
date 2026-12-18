@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HM Muse Account Creator</title>
+<style>
+  /* Hanzla brand design system: black background, white text,
+     teal-green accent. One type stack, one mono stack, consistent
+     spacing (4/8/12/16/24/32), radii (8/12/16). No external
+     downloads — this page runs offline on localhost. */
+  :root {
+    --bg: #000;
+    --surface: #0b0b0b;
+    --surface-2: #111;
+    --border: #1f1f1f;
+    --border-strong: #333;
+    --text: #fff;
+    --text-secondary: #a1a1a1;
+    --text-tertiary: #666;
+    --accent: #2dd4bf;
+    --accent-dim: rgba(45, 212, 191, 0.12);
+    --success: #22c55e;
+    --error: #ef4444;
+    --warning: #f59e0b;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-sans); font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  code { font-family: var(--font-mono); font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; }
+
+  /* App shell: fixed sidebar + main content. */
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar { width: 240px; flex: 0 0 240px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+  .brand { padding: 20px 16px 16px; border-bottom: 1px solid var(--border); }
+  .brand .mark { width: 32px; height: 32px; border-radius: var(--radius); }
+  .brand h1 { font-size: 15px; font-weight: 600; margin: 12px 0 0; letter-spacing: -0.01em; }
+  .brand p { margin: 2px 0 0; font-size: 12px; color: var(--text-secondary); }
+  .nav { padding: 12px 8px; flex: 1; overflow-y: auto; }
+  .nav-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-tertiary); padding: 12px 8px 6px; }
+  .nav a { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius); color: var(--text-secondary); text-decoration: none; font-size: 14px; line-height: 1.4; }
+  .nav a:hover { background: var(--surface-2); color: var(--text); }
+  .nav a.active { background: var(--surface-2); color: var(--text); font-weight: 500; }
+  .nav a .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary); flex: 0 0 6px; }
+  .nav a.active .dot { background: var(--accent); }
+  .sidebar-foot { padding: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-secondary); }
+  .sidebar-foot .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .side-run { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text); }
+  .side-run .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--text-tertiary); }
+  .side-run.running .pulse { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+
+  .main { flex: 1; min-width: 0; }
+  .main-inner { max-width: 920px; margin: 0 auto; padding: 32px 32px 64px; }
+  .topbar h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+  .topbar .sub { color: var(--text-secondary); margin: 4px 0 0; max-width: 640px; }
+  section { margin-top: 32px; scroll-margin-top: 16px; }
+  section > h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  section > .sub { color: var(--text-secondary); font-size: 13px; margin: 0 0 16px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+  .card .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); }
+  .card .value { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; margin-top: 4px; }
+  .card .hint { font-size: 12px; color: var(--text-secondary); margin-top: 2px; word-break: break-all; }
+  .ok { color: var(--success); } .bad { color: var(--error); }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+  .panel h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+  .panel + .panel { margin-top: 12px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .grid-2 .panel + .panel { margin-top: 0; }
+  #log { background: #000; color: #ededed; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; height: 480px; overflow-y: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  #log .t { color: #888; }
+
+  label { display: block; font-size: 13px; color: var(--text-secondary); margin: 12px 0 4px; }
+  input[type=text], input[type=email], input[type=number], textarea { width: 100%; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); font: inherit; background: var(--surface-2); color: var(--text); }
+  input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+  .row > div { flex: 1; min-width: 140px; }
+  button { height: 36px; padding: 0 16px; border-radius: var(--radius); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); }
+  button:hover { border-color: var(--border-strong); }
+  button.primary { background: var(--accent); color: #000; border-color: var(--accent); }
+  button.primary:hover { background: #5eead4; border-color: #5eead4; }
+  button.danger { color: var(--error); border-color: var(--error); background: transparent; }
+  button.danger:hover { background: rgba(239, 68, 68, 0.1); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btnrow { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .err { color: var(--error); font-size: 13px; min-height: 1.4em; margin-top: 8px; }
+  .note { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
+  .checkrow { display: flex; gap: 8px; flex-wrap: wrap; }
+  .checkrow label { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); cursor: pointer; font-size: 13px; color: var(--text); }
+  .checkrow label.off { opacity: 0.45; cursor: not-allowed; }
+  .checkrow input { accent-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  tbody tr:hover { background: var(--surface-2); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11px; }
+  .pill.created { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
+  .pill.failed { color: var(--error); border-color: var(--error); }
+  #otp-box { display: none; border-color: var(--accent); }
+  #otp-box input { font-size: 20px; letter-spacing: 0.3em; text-align: center; }
+
+  @media (max-width: 860px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; flex: none; position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    .brand { padding: 16px; }
+    .nav { display: flex; gap: 2px; overflow-x: auto; padding: 8px; }
+    .nav-label, .sidebar-foot { display: none; }
+    .nav a { white-space: nowrap; }
+    .main-inner { padding: 20px 16px 48px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    #log { height: 360px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#000" stroke="#1f1f1f"/><text x="11" y="22" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#fff">H</text><path d="M24 4l1 2.2 2.4.3-1.7 1.7.4 2.4-2.1-1.1-2.1 1.1.4-2.4-1.7-1.7 2.4-.3z" fill="#2dd4bf" style="filter: drop-shadow(0 0 3px #2dd4bf)"/></svg>
+      <h1>Muse Account Creator</h1>
+      <p>Local dashboard</p>
+    </div>
+    <nav class="nav" aria-label="Sections">
+      <div class="nav-label">Dashboard</div>
+      <a href="#section-overview" class="active"><span class="dot"></span>Overview</a>
+      <a href="#section-run"><span class="dot"></span>Run Log</a>
+      <a href="#section-batch"><span class="dot"></span>New Batch</a>
+      <a href="#section-gmail"><span class="dot"></span>Gmail</a>
+      <a href="#section-results"><span class="dot"></span>Results</a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="row"><span>Run</span><span class="side-run" id="side-run"><span class="pulse"></span><span id="side-run-text">Idle</span></span></div>
+      <div class="row" style="margin-top: 8px;"><span>Server</span><code>127.0.0.1:8787</code></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="main-inner">
+      <header class="topbar">
+        <h1>Muse Account Creator</h1>
+        <p class="sub">Creates Muse accounts on this laptop. Mail changes to the next mail in email.txt.</p>
+      </header>
+
+      <section id="section-overview">
+        <h2>Overview</h2>
+        <p class="sub">Run state and progress at a glance.</p>
+        <div class="cards">
+          <div class="card"><div class="label">Run</div><div class="value" id="run-state">Idle</div><div class="hint" id="run-current"></div></div>
+          <div class="card"><div class="label">Creation Gmail</div><div class="value" id="gmail-creator">–</div><div class="hint" id="gmail-creator-hint">your-creation@gmail.com — signup Gmail</div></div>
+          <div class="card"><div class="label">Domain-mail OTP</div><div class="value" id="gmail-otp">HM Inbox</div><div class="hint" id="gmail-otp-hint">hminbox.bond — Shared addresses only</div></div>
+          <div class="card"><div class="label">Created</div><div class="value" id="created-count">–</div><div class="hint" id="working-loc"></div></div>
+        </div>
+      </section>
+
+      <section id="section-run">
+        <h2>Run Log</h2>
+        <p class="sub">Live output from the current batch.</p>
+        <div class="panel" id="otp-box">
+          <h2>OTP Needed</h2>
+          <p class="sub" id="otp-what"></p>
+          <div class="row">
+            <div><input type="text" id="otp-code" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code"></div>
+            <div style="flex:0 0 auto"><button class="primary" id="otp-send">Send Code</button></div>
+          </div>
+          <p class="note">Shows only when Gmail auto-fetch is off.</p>
+        </div>
+        <div class="panel">
+          <h2>Live Log</h2>
+          <div id="log">Waiting…</div>
+        </div>
+      </section>
+
+      <section id="section-batch">
+        <h2>New Batch</h2>
+        <p class="sub" id="email-list-status">email.txt: loading…</p>
+        <div class="panel">
+          <p class="note" style="margin-top:0">One mail per line in <code>email.txt</code>. Created mails are skipped on a re-run.</p>
+          <label>VPN Countries — US first</label>
+          <div id="countries" class="checkrow"></div>
+          <p class="note">Only countries with .ovpn files.</p>
+          <div class="row">
+            <div><label for="gap-min">Gap — Min (sec)</label><input type="number" id="gap-min" min="0" max="3600" step="1" value="0"></div>
+            <div><label for="gap-max">Gap — Max (sec)</label><input type="number" id="gap-max" min="0" max="3600" step="1" value="0"></div>
+          </div>
+          <p class="note">0 = no gap.</p>
+          <div class="checkrow" style="margin-top:12px">
+            <label><input type="checkbox" id="headed"> Show browser window</label>
+          </div>
+          <p class="note">Watch the browser work. On failure, the window stays open — close it to continue.</p>
+          <div class="btnrow">
+            <button id="start" class="primary">Start</button>
+            <button class="danger" id="stop" disabled>Stop</button>
+          </div>
+          <div class="err" id="form-err"></div>
+        </div>
+      </section>
+
+      <section id="section-gmail">
+        <h2>Gmail Connect</h2>
+        <p class="sub">Connect each inbox once. Tokens stay in <code>config/</code>.</p>
+        <div class="grid-2">
+          <div class="panel">
+            <h2>Creation Gmail</h2>
+            <p class="sub">Signup OTPs land here. Token stays in <code>config/</code>.</p>
+            <div class="btnrow">
+              <button id="connect-creator">Connect Creation Gmail</button>
+            </div>
+            <p class="note">Without this, type each OTP by hand.</p>
+          </div>
+          <div class="panel">
+            <h2>OTP Inbox (legacy)</h2>
+            <p class="sub">@hminbox.bond change OTPs come from HM Inbox — no connection needed, just keep the address Shared on hminbox.bond/mails. This Gmail is only for old-domain mails. Token stays in <code>config/</code>.</p>
+            <div class="btnrow">
+              <button id="connect-otp">Connect OTP Inbox</button>
+            </div>
+            <p class="note">Without this, type each OTP by hand.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="section-results">
+        <h2>Results (<span id="results-count">0</span>)</h2>
+        <p class="sub">Latest first. Saved in <code>data/results.json</code>.</p>
+        <div class="panel">
+          <table>
+            <thead><tr><th>Mail</th><th>Status</th><th>Created</th><th>VPN</th><th>Note</th></tr></thead>
+            <tbody id="results-body"><tr><td colspan="5">No results yet.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const logEl = $("log"), formErr = $("form-err");
+let lastLogCount = 0;
+
+function fmtTime(iso) {
+  try { return new Date(iso).toLocaleString(); } catch { return iso || ""; }
+}
+
+async function fetchStatus() {
+  try {
+    const r = await fetch("/api/status");
+    const s = await r.json();
+    $("run-state").textContent = s.running ? "Running" : "Idle";
+    $("run-current").textContent = s.current ? ("Account " + s.current.index + "/" + s.current.total) : "";
+    $("side-run-text").textContent = s.running ? "Running" : "Idle";
+    $("side-run").classList.toggle("running", !!s.running);
+    $("gmail-creator").textContent = s.gmailConnected.creator ? "Connected" : "Not connected";
+    $("gmail-creator").className = "value " + (s.gmailConnected.creator ? "ok" : "bad");
+    $("gmail-creator-hint").textContent = s.creatorGmail
+      ? (s.creatorGmail + " — signup Gmail")
+      : "Set CREATOR_GMAIL in .env";
+    // Domain-mail codes come from HM Inbox (no Gmail token);
+    // the legacy OTP Gmail only matters for old-domain mails.
+    const hmOn = !s.hmInbox || s.hmInbox.enabled;
+    $("gmail-otp").textContent = hmOn ? "HM Inbox" : (s.gmailConnected.otp ? "Connected" : "Not connected");
+    $("gmail-otp").className = "value " + (hmOn || s.gmailConnected.otp ? "ok" : "bad");
+    $("gmail-otp-hint").textContent = hmOn
+      ? "hminbox.bond — Shared addresses only"
+      : (s.otpInbox ? (s.otpInbox + " — legacy OTP inbox") : "Set FORWARD_GMAIL in .env");
+    $("created-count").textContent = s.createdCount + " / " + s.resultsCount;
+    $("working-loc").textContent = s.workingLocation ? ("VPN: " + s.workingLocation) : "";
+    $("start").disabled = s.running;
+    $("stop").disabled = !s.running;
+    if (s.emailList && s.emailList.available) {
+      $("email-list-status").textContent =
+        "email.txt: " + s.emailList.total + " mail(s)" +
+        (s.emailList.created ? (" — " + s.emailList.created + " done, " + s.emailList.remaining + " left") : " — none done");
+    } else if (s.emailList) {
+      $("email-list-status").textContent = "email.txt: " + s.emailList.error;
+    }
+    if (s.pendingOtp) {
+      $("otp-box").style.display = "block";
+      $("otp-what").textContent = "Code for " + s.pendingOtp.address + " (" + s.pendingOtp.purpose + ") — " + Math.max(0, Math.round((s.pendingOtp.deadlineMs - Date.now()) / 1000)) + "s left.";
+    } else {
+      $("otp-box").style.display = "none";
+    }
+    // VPN country picker: one checkbox per country that has .ovpn
+    // files, in priority order; checked = in this run's selection.
+    const box = $("countries");
+    const key = JSON.stringify((s.vpnCountries || []).map((c) => c.code + ":" + c.count)) + "|" + JSON.stringify(s.selectedCountries || []);
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      box.innerHTML = (s.vpnCountries || []).map((c) => {
+        const checked = (s.selectedCountries || []).includes(c.code) ? " checked" : "";
+        const off = c.count > 0 ? "" : " disabled";
+        return "<label class='" + (c.count > 0 ? "" : "off") + "'><input type='checkbox' value='" + c.code + "'" + checked + off + "> " + escapeHtml(c.name) + " (" + c.count + ")</label>";
+      }).join("") || "<span class='note'>No .ovpn files — add them to config/ovpn/.</span>";
+    }
+    if (s.log.length !== lastLogCount) {
+      lastLogCount = s.log.length;
+      logEl.innerHTML = s.log.map((l) => '<span class="t">' + fmtTime(l.t).slice(11) + '</span> ' + escapeHtml(l.msg)).join("\n");
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+    $("results-count").textContent = s.results.length;
+    const body = $("results-body");
+    if (s.results.length) {
+      body.innerHTML = s.results.slice(-50).reverse().map((r) => "<tr><td>" + escapeHtml(r.gmail) + "</td><td><span class='pill " + (r.status === "created" ? "created" : r.status === "failed" ? "failed" : "") + "'>" + escapeHtml(r.status) + "</span></td><td>" + (r.createdAt ? fmtTime(r.createdAt) : "—") + "</td><td>" + escapeHtml(r.vpnLocation || "—") + "</td><td>" + escapeHtml(r.error || "") + "</td></tr>").join("");
+    }
+  } catch (e) { /* server restarting — retry next poll */ }
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+$("start").addEventListener("click", async () => {
+  formErr.textContent = "";
+  const countries = [...document.querySelectorAll("#countries input[type=checkbox]:checked")].map((c) => c.value);
+  const gapMinSec = Math.max(0, parseInt($("gap-min").value || "0", 10) || 0);
+  const gapMaxSec = Math.max(0, parseInt($("gap-max").value || "0", 10) || 0);
+  const r = await fetch("/api/start", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ countries, gapMinSec, gapMaxSec, headed: $("headed").checked }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) formErr.textContent = d.error || "Could not start.";
+});
+
+$("stop").addEventListener("click", async () => {
+  await fetch("/api/stop", { method: "POST" });
+});
+
+$("otp-send").addEventListener("click", async () => {
+  const code = $("otp-code").value.trim();
+  const r = await fetch("/api/otp", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) formErr.textContent = d.error || "Could not send the code.";
+  else { $("otp-code").value = ""; formErr.textContent = ""; }
+});
+
+$("otp-code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("otp-send").click(); });
+$("connect-creator").addEventListener("click", () => { location.href = "/api/auth/gmail?which=creator"; });
+$("connect-otp").addEventListener("click", () => { location.href = "/api/auth/gmail?which=otp"; });
+
+// Sidebar nav: highlight the clicked section.
+document.querySelectorAll(".nav a").forEach((a) => {
+  a.addEventListener("click", () => {
+    document.querySelectorAll(".nav a").forEach((x) => x.classList.remove("active"));
+    a.classList.add("active");
+  });
+});
+
+fetchStatus();
+setInterval(fetchStatus, 2000);
+</script>
+</body>
+</html>

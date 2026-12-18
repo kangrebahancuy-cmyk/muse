@@ -1,0 +1,25 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The full suite takes about 9 minutes (deadline-wait tests) — that
+    # is expected. Keep this timeout comfortably above that.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # `npm install`, not `npm ci`: package-lock.json is gitignored in
+      # this repo, so there is no lockfile for `npm ci` to use.
+      - run: npm install
+      # Browser parts are mocked out — no Chromium, network, or
+      # credentials are needed to run the tests.
+      - run: npm test

@@ -1,0 +1,16 @@
+# Secrets + local state — never committed.
+# (config/* not config/ — so the README inside can be re-included;
+# git cannot re-include a file under an excluded directory.)
+.env
+email.txt
+config/*
+!config/README.md
+data/
+*.log
+
+# OpenVPN configs anywhere in the tree (they are tied to your account).
+*.ovpn
+
+# Node.
+node_modules/
+package-lock.json
